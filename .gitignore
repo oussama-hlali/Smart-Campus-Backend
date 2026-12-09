@@ -1,0 +1,9 @@
+target/
+node_modules/
+.env
+.idea/
+*.iml
+.vscode/
+GUIDE_TESTS
+README
+postman/

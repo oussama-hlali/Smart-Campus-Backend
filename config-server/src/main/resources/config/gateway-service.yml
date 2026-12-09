@@ -1,0 +1,39 @@
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      # Routes DYNAMIQUES : chaque service Eureka est accessible via /<nom-du-service>/**
+      # ex : http://localhost:8080/campus-service/api/rooms
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      # Routes STATIQUES : "lb://" = load-balancing via Eureka
+      routes:
+        - id: campus-service
+          uri: lb://campus-service
+          predicates:
+            - Path=/api/rooms/**,/api/reservations/**,/api/weather/**,/api/campus/**
+        - id: cafeteria-service
+          uri: lb://cafeteria-service
+          predicates:
+            - Path=/api/menu/**,/api/orders/**
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/notifications/**
+        - id: event-service           # service Node.js / Express
+          uri: lb://event-service
+          predicates:
+            - Path=/api/events/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,gateway
+  endpoint:
+    gateway:
+      enabled: true

@@ -1,0 +1,13 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native          # les fichiers de config sont lus localement (pas de Git)
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config

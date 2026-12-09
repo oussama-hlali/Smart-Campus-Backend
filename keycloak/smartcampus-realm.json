@@ -1,0 +1,55 @@
+{
+  "realm": "smartcampus",
+  "enabled": true,
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "Administrateur du campus" },
+      { "name": "STUDENT", "description": "Étudiant" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "smartcampus-client",
+      "name": "Smart Campus (Postman / Front)",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"]
+    },
+    {
+      "clientId": "gateway-client",
+      "name": "API Gateway (client confidentiel)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "gateway-secret",
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Campus",
+      "email": "admin@smartcampus.tn",
+      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
+      "realmRoles": ["ADMIN", "STUDENT"]
+    },
+    {
+      "username": "student",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ali",
+      "lastName": "Ben Salah",
+      "email": "student@smartcampus.tn",
+      "credentials": [{ "type": "password", "value": "student123", "temporary": false }],
+      "realmRoles": ["STUDENT"]
+    }
+  ]
+}

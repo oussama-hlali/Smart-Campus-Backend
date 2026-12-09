@@ -1,0 +1,124 @@
+# ============================================================
+#  Smart Campus - Architecture Microservices
+#  Lancement :  docker compose up -d --build
+# ============================================================
+
+# Variables communes à tous les microservices Spring Boot
+x-spring-env: &spring-env
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://eureka-server:8761/eureka
+  KAFKA_SERVERS: kafka:9092
+  KEYCLOAK_JWK_URI: http://keycloak:8080/realms/smartcampus/protocol/openid-connect/certs
+  TEMPO_URL: http://tempo:4318/v1/traces
+  JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+
+services:
+
+  # ---------------- Services techniques ----------------
+  config-server:
+    build: ./config-server
+    ports: ["8888:8888"]
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+
+  eureka-server:
+    build: ./eureka-server
+    ports: ["8761:8761"]
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+
+  gateway-service:
+    build: ./gateway-service
+    ports: ["8080:8080"]
+    environment: *spring-env
+    depends_on: [config-server, eureka-server, keycloak]
+    restart: on-failure     # redémarre tant que le Config Server n'est pas prêt
+
+  # ---------------- Services métiers ----------------
+  campus-service:
+    build: ./campus-service
+    ports: ["8082:8082"]
+    environment:
+      <<: *spring-env
+      RAPIDAPI_KEY: ${RAPIDAPI_KEY:-}      # clé lue depuis le fichier .env
+    depends_on: [config-server, eureka-server, kafka]
+    restart: on-failure
+
+  cafeteria-service:
+    build: ./cafeteria-service
+    ports: ["8083:8083"]
+    environment: *spring-env
+    depends_on: [config-server, eureka-server, kafka]
+    restart: on-failure
+
+  notification-service:
+    build: ./notification-service
+    ports: ["8084:8084"]
+    environment: *spring-env
+    depends_on: [config-server, eureka-server, kafka]
+    restart: on-failure
+
+  event-service:            # Node.js / Express
+    build: ./event-service
+    ports: ["8085:8085"]
+    environment:
+      HOST: event-service
+      EUREKA_HOST: eureka-server
+      EUREKA_PORT: 8761
+    depends_on: [eureka-server]
+
+  # ---------------- Kafka (mode KRaft, sans Zookeeper) ----------------
+  kafka:
+    image: apache/kafka:3.7.0
+    ports: ["29092:29092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+
+  # ---------------- Keycloak (sécurité) ----------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: start-dev --import-realm
+    ports: ["8180:8080"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      JAVA_OPTS_APPEND: "-Xms128m -Xmx512m"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import   # importe le realm "smartcampus"
+
+  # ---------------- Monitoring ----------------
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    ports: ["9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+
+  tempo:
+    image: grafana/tempo:2.4.1
+    command: ["-config.file=/etc/tempo.yml"]
+    ports: ["3200:3200", "4318:4318"]
+    volumes:
+      - ./monitoring/tempo.yml:/etc/tempo.yml
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on: [prometheus, tempo]
